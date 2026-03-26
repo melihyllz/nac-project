@@ -1,0 +1,5 @@
+# Default authorize rules for FreeRADIUS
+# Override local authentication and defer to REST
+
+DEFAULT Auth-Type := Accept
+    Fall-Through = Yes

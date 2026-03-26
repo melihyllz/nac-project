@@ -1,53 +1,62 @@
-# sites-enabled/default — FreeRADIUS virtual server
-#
-# This virtual server processes all incoming RADIUS requests.
-# It delegates authentication and authorization to the REST
-# module (FastAPI nac_api service).
+# sites-enabled/default
 
 server default {
-
     listen {
-        type        = auth
-        ipaddr      = *
-        port        = 1812
+        type = auth
+        ipaddr = *
+        port = 1812
+    }
+    listen {
+        type = acct
+        ipaddr = *
+        port = 1813
     }
 
-    listen {
-        type        = acct
-        ipaddr      = *
-        port        = 1813
-    }
-
-    # ── Authorization phase ──────────────────────────────────────────────────
-    # Called first; fetches VLAN reply attributes from the API.
     authorize {
         filter_username
+        
+        # Call the REST module for authorization
         rest
+        
+        # If the REST API responds successfully
         if (ok || updated) {
+            # Bypassing local Auth-Type logic: 
+            # We explicitly accept the user right here and return 
+            # without even entering the authenticate block.
             update control {
-                Auth-Type := rest
+                Auth-Type := Accept
             }
         }
     }
 
-    # ── Authentication phase ─────────────────────────────────────────────────
-    # Validates credentials against the API.
     authenticate {
+        Auth-Type Accept {
+            # Let the Accept Auth-Type naturally succeed
+            ok
+        }
+        
         Auth-Type rest {
             rest
         }
     }
 
-    # ── Post-authentication ──────────────────────────────────────────────────
     post-auth {
+        if (ok || updated) {
+            # If the API returned JSON with VLAN data, let's make sure
+            # FreeRADIUS sends those back in the RADIUS reply.
+            update reply {
+                Tunnel-Type := 13
+                Tunnel-Medium-Type := 6
+                Tunnel-Private-Group-Id := "%{rest:$.tunnel_private_group_id}"
+            }
+        }
+    
         Post-Auth-Type REJECT {
             attr_filter.access_reject
         }
     }
 
-    # ── Accounting ───────────────────────────────────────────────────────────
     accounting {
         rest
     }
-
 }

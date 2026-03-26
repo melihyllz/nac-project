@@ -2,7 +2,7 @@
 schemas.py — Pydantic request/response schemas
 """
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ─── Auth ────────────────────────────────────────────────────────────────────
@@ -31,9 +31,11 @@ class AuthorizeResponse(BaseModel):
     username: str
     group: str
     vlan_id: int
-    tunnel_type: str = "13"
-    tunnel_medium_type: str = "6"
-    tunnel_private_group_id: str
+    tunnel_type: str = Field(default="13", alias="Tunnel-Type")
+    tunnel_medium_type: str = Field(default="6", alias="Tunnel-Medium-Type")
+    tunnel_private_group_id: str = Field(alias="Tunnel-Private-Group-Id")
+    
+    model_config = {"populate_by_name": True}
 
 
 # ─── Accounting ──────────────────────────────────────────────────────────────
