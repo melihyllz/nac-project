@@ -1,0 +1,53 @@
+# sites-enabled/default — FreeRADIUS virtual server
+#
+# This virtual server processes all incoming RADIUS requests.
+# It delegates authentication and authorization to the REST
+# module (FastAPI nac_api service).
+
+server default {
+
+    listen {
+        type        = auth
+        ipaddr      = *
+        port        = 1812
+    }
+
+    listen {
+        type        = acct
+        ipaddr      = *
+        port        = 1813
+    }
+
+    # ── Authorization phase ──────────────────────────────────────────────────
+    # Called first; fetches VLAN reply attributes from the API.
+    authorize {
+        filter_username
+        rest
+        if (ok || updated) {
+            update control {
+                Auth-Type := rest
+            }
+        }
+    }
+
+    # ── Authentication phase ─────────────────────────────────────────────────
+    # Validates credentials against the API.
+    authenticate {
+        Auth-Type rest {
+            rest
+        }
+    }
+
+    # ── Post-authentication ──────────────────────────────────────────────────
+    post-auth {
+        Post-Auth-Type REJECT {
+            attr_filter.access_reject
+        }
+    }
+
+    # ── Accounting ───────────────────────────────────────────────────────────
+    accounting {
+        rest
+    }
+
+}

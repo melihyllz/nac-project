@@ -1,0 +1,49 @@
+# mods-enabled/rest — FreeRADIUS REST module configuration
+#
+# This module forwards authentication and authorization
+# requests to the FastAPI (nac_api) service.
+
+rest {
+    tls {
+        # No TLS in dev; add cert paths here for production
+    }
+
+    connect_uri = "http://nac_api:8000"
+
+    # Authentication check
+    authenticate {
+        uri     = "${..connect_uri}/auth"
+        method  = "POST"
+        body    = "json"
+        data    = '{"username": "%{User-Name}", "password": "%{User-Password}"}'
+        tls     = ${..tls}
+    }
+
+    # Authorization — returns VLAN attributes
+    authorize {
+        uri     = "${..connect_uri}/authorize"
+        method  = "POST"
+        body    = "json"
+        data    = '{"username": "%{User-Name}"}'
+        tls     = ${..tls}
+    }
+
+    # Accounting — Start / Interim-Update / Stop
+    accounting {
+        uri     = "${..connect_uri}/accounting"
+        method  = "POST"
+        body    = "json"
+        data    = '{"username": "%{User-Name}", "nasipaddress": "%{NAS-IP-Address}", "acctstatustype": "%{Acct-Status-Type}", "acctsessionid": "%{Acct-Session-Id}", "acctsessiontime": %{%{Acct-Session-Time}:-0}, "acctinputoctets": %{%{Acct-Input-Octets}:-0}, "acctoutputoctets": %{%{Acct-Output-Octets}:-0}, "callingstationid": "%{Calling-Station-Id}", "framedipaddress": "%{Framed-IP-Address}"}'
+        tls     = ${..tls}
+    }
+
+    pool {
+        start    = 5
+        min      = 4
+        max      = 10
+        spare    = 3
+        uses     = 0
+        lifetime = 0
+        idle_timeout = 60
+    }
+}
